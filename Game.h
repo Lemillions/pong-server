@@ -173,6 +173,11 @@ class Game {
             return rand() % 3 - 1;
         }
 
+        void setPlayerInput(int playerId, int input) {
+            Player playerToMove = playerId == 0 ? bluePlayer : redPlayer;
+            playerToMove.setInput(0);            
+        }
+
         void startBall() {
             int sx = (rand()%2)*2 - 1;
             int sy = (rand()%2)*2 - 1;

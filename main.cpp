@@ -2,8 +2,10 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include "Server.h"
 
-void printGameState(const GameState& state) {
+void printGameState(const GameState &state)
+{
     std::cout << "=========================" << std::endl;
     std::cout << "Game State:" << std::endl;
     std::cout << "Ball Position: (" << state.ballPosition.x << ", " << state.ballPosition.y << ")" << std::endl;
@@ -13,16 +15,32 @@ void printGameState(const GameState& state) {
     std::cout << "Score - Blue: " << state.score.blueScore << ", Red: " << state.score.redScore << std::endl;
 }
 
-int main() {
+void onConnect() {}
+
+void onDisconnect() {}
+
+int main()
+{
+    Server server(7777);
     Game game = Game::createGame();
 
     printGameState(game.getGameState());
     game.startBall();
 
-    for (;;) {
+    using clock = std::chrono::steady_clock;
+    constexpr auto frameTime = std::chrono::milliseconds(16);
+
+    for (;;)
+    {
+        auto start = clock::now();
         game.tick();
         printGameState(game.getGameState());
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        server.run(onConnect, onDisconnect, [&game](int playerId, int input)
+                   { game.setPlayerInput(playerId, input); });
+        auto elapsed = clock::now() - start;
+
+        if (elapsed < frameTime)
+            std::this_thread::sleep_for(frameTime - elapsed);
     }
 
     return 0;
