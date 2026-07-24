@@ -6,6 +6,7 @@
 class Player {
     private:
         Racket racket;
+        bool connected = false;
         Player(const Racket& r) : racket(r) {}
         int input = 0;
     public:
@@ -25,6 +26,14 @@ class Player {
 
         void moveRacket() {
             racket.move(input);
+        }
+
+        void setConnected(bool c) {
+            connected = c;
+        }
+        
+        bool isConnected() const {
+            return connected;
         }
 };
 

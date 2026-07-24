@@ -8,6 +8,13 @@
 #include <iostream>
 #include <cstring>
 #include <enet/enet.h>
+#include <functional>
+
+inline void handlePacket(
+    ENetPeer *peer,
+    ENetPacket *packet,
+    const std::function<void(int, int)> &onMoveReceive,
+    const std::function<void(int)> &onPause);
 
 class Server
 {
@@ -52,28 +59,42 @@ public:
         enet_deinitialize();
     }
 
+    void broadcast(const void *data, size_t length)
+    {
+        ENetPacket *packet = enet_packet_create(data, length, 0);
+        enet_host_broadcast(host, 0, packet);
+        enet_host_flush(host);
+    }
+
+    void sendToPeer(ENetPeer *peer, const void *data, size_t length)
+    {
+        ENetPacket *packet = enet_packet_create(data, length, 0);
+        enet_peer_send(peer, 0, packet);
+        enet_host_flush(host);
+    }
+
     void run(
-        const std::function<void()> &onConnect,
-        const std::function<void()> &onDisconnect,
-        const std::function<void(int, int)> &onMoveReceive
-    )
+        const std::function<void(ENetPeer *)> &onConnect,
+        const std::function<void(ENetPeer *)> &onDisconnect,
+        const std::function<void(int, int)> &onMoveReceive,
+        const std::function<void(int)> &onPause)
     {
         while (enet_host_service(host, &event, 0) > 0)
         {
             switch (event.type)
             {
             case ENET_EVENT_TYPE_CONNECT:
-                onConnect();
+                onConnect(event.peer);
                 break;
 
             case ENET_EVENT_TYPE_RECEIVE:
-                handlePacket(event.packet, onMoveReceive);
+                handlePacket(event.peer, event.packet, onMoveReceive, onPause);
 
                 enet_packet_destroy(event.packet);
                 break;
 
             case ENET_EVENT_TYPE_DISCONNECT:
-                onDisconnect();
+                onDisconnect(event.peer);
                 break;
 
             default:
@@ -83,11 +104,11 @@ public:
     }
 };
 
-void handlePacket(ENetPacket *packet, const std::function<void(int, int)> &onMoveReceive)
+inline void handlePacket(ENetPeer *peer, ENetPacket *packet, const std::function<void(int, int)> &onMoveReceive, const std::function<void(int)> &onPause)
 {
     if (packet->dataLength < sizeof(PacketType))
     {
-        printf("[Security Warning] Pacote muito pequeno descartado (%s bytes)\n",
+        printf("[Security Warning] Pacote muito pequeno descartado (%zu bytes)\n",
                packet->dataLength);
         return;
     }
@@ -104,6 +125,9 @@ void handlePacket(ENetPacket *packet, const std::function<void(int, int)> &onMov
             return;
         }
 
+        if (peer->data == nullptr)
+            return;
+
         auto *inputData = reinterpret_cast<PlayerInputPacket *>(packet->data);
 
         if (inputData->inputDirection < -1 || inputData->inputDirection > 1)
@@ -112,7 +136,19 @@ void handlePacket(ENetPacket *packet, const std::function<void(int, int)> &onMov
             return;
         }
 
-        onMoveReceive(inputData->playerId, inputData->inputDirection);
+        int playerId = *static_cast<int *>(peer->data);
+
+        onMoveReceive(playerId, inputData->inputDirection);
+        break;
+    }
+    case PacketType::Pause:
+    {
+        if (peer->data == nullptr)
+            return;
+
+        int playerId = *static_cast<int *>(peer->data);
+
+        onPause(playerId);
         break;
     }
     default:
