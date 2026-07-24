@@ -10,7 +10,6 @@
 #include "Score.h"
 #include "Collider.h"
 #include "config.h" 
-#include "interfaces/Printable.h"
 #include <cstdlib>
 #include <cstdint>
 #include <iostream>
@@ -53,7 +52,7 @@ enum class GameStatus : uint8_t
     GAME_OVER
 };
 
-class Game : public Printable
+class Game
 {
 private:
     Player bluePlayer;
@@ -255,19 +254,6 @@ public:
         int yForce = rand() % 10 + 1;
         int xForce = rand() % 20 + 1;
         ball.setForce({xForce * sx, yForce * sy});
-    }
-
-    void print() const override
-    {
-        {
-            std::cout << "================================" << std::endl;
-            std::cout << "Tick: " << tickCount << std::endl;
-            std::cout << "Ball Position: (" << ball.getPosition().getX() << ", " << ball.getPosition().getY() << ")" << std::endl;
-            std::cout << "Ball Force: (" << ball.getForce().getX() << ", " << ball.getForce().getY() << ")" << std::endl;
-            std::cout << "Blue Racket Position: (" << bluePlayer.getRacket().getPosition().getX() << ", " << bluePlayer.getRacket().getPosition().getY() << ")" << std::endl;
-            std::cout << "Red Racket Position: (" << redPlayer.getRacket().getPosition().getX() << ", " << redPlayer.getRacket().getPosition().getY() << ")" << std::endl;
-            std::cout << "Score - Blue: " << score.getBlueScore() << ", Red: " << score.getRedScore() << std::endl;
-        }
     }
 
     void startCountdown()

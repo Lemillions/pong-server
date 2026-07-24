@@ -2,6 +2,11 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <stdexcept>
 #include "Server.h"
 #include "Protocol.h"
 
@@ -48,18 +53,45 @@ void onDisconnect(ENetPeer *peer, Game *game)
     peer->data = nullptr;
 }
 
-int main()
+static uint16_t resolvePort(int argc, char **argv)
 {
-    Server server(7777);
+    if (argc < 2)
+        throw std::runtime_error("Uso: server PORT=<porta>");
+
+    std::string_view prefix = "PORT=";
+    std::string_view arg = argv[1];
+
+    if (arg.substr(0, prefix.size()) != prefix)
+        throw std::runtime_error("Parametro invalido");
+
+    arg.remove_prefix(prefix.size());
+
+    if (arg.empty())
+        throw std::runtime_error("Porta ausente");
+
+    char *end = nullptr;
+    long port = std::strtol(arg.data(), &end, 10);
+
+    if (*end != '\0' || port < 1 || port > 65535)
+        throw std::runtime_error("Porta invalida");
+
+    return static_cast<uint16_t>(port);
+}
+
+static int runServer(uint16_t port)
+{
+    Server server(port);
+
     Game game = Game::createGame();
 
     using clock = std::chrono::steady_clock;
+
     constexpr auto frameTime = std::chrono::microseconds(16667);
+
+    auto nextTick = clock::now();
 
     for (;;)
     {
-        auto start = clock::now();
-
         server.run([&game, &server](ENetPeer *peer)
                    { onConnect(peer, &game, &server); },
                    [&game](ENetPeer *peer)
@@ -71,16 +103,32 @@ int main()
 
         game.tick();
 
-        GameState state = game.getGameState();
+        GameStatePacket statePacket = buildGameStatePacket(game.getGameState());
 
-        GameStatePacket statePacket = buildGameStatePacket(state);
         server.broadcast(&statePacket, sizeof(statePacket));
 
-        auto elapsed = clock::now() - start;
+        nextTick += frameTime;
 
-        if (elapsed < frameTime)
-            std::this_thread::sleep_for(frameTime - elapsed);
+        auto now = clock::now();
+
+        if (now > nextTick + std::chrono::milliseconds(100))
+            nextTick = now;
+        else
+            std::this_thread::sleep_until(nextTick);
     }
 
     return 0;
+}
+
+int main(int argc, char **argv)
+{
+    try
+    {
+        return runServer(resolvePort(argc, argv));
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Erro fatal: " << e.what() << std::endl;
+        return 1;
+    }
 }
