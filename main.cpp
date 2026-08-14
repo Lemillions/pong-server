@@ -53,6 +53,15 @@ void onDisconnect(ENetPeer *peer, Game *game)
     peer->data = nullptr;
 }
 
+static void printResult(const GameState &state)
+{
+    const char *winner = state.score.blueScore > state.score.redScore ? "BLUE" : "RED";
+
+    std::cout << "Fim de jogo: " << winner << " venceu ("
+              << "BLUE " << state.score.blueScore
+              << " x " << state.score.redScore << " RED)" << std::endl;
+}
+
 static uint16_t resolvePort(int argc, char **argv)
 {
     if (argc < 2)
@@ -103,9 +112,17 @@ static int runServer(uint16_t port)
 
         game.tick();
 
-        GameStatePacket statePacket = buildGameStatePacket(game.getGameState());
+        const GameState state = game.getGameState();
+
+        GameStatePacket statePacket = buildGameStatePacket(state);
 
         server.broadcast(&statePacket, sizeof(statePacket));
+
+        if (game.isFinished())
+        {
+            printResult(state);
+            return 0;
+        }
 
         nextTick += frameTime;
 

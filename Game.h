@@ -329,6 +329,11 @@ public:
     {
         return tickCount;
     }
+
+    bool isFinished() const
+    {
+        return status == GameStatus::GAME_OVER;
+    }
 };
 
 #endif
